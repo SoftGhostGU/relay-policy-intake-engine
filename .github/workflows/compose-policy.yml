@@ -1,0 +1,25 @@
+name: Compose and policy contract
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start PostgreSQL and the dialogue service
+        run: docker compose up -d --build --wait
+      - name: Run synthetic corpus and contract checks
+        run: |
+          python3 -m venv /tmp/relay-check
+          /tmp/relay-check/bin/pip install --disable-pip-version-check -r requirements.txt
+          PATH=/tmp/relay-check/bin:$PATH sh test-compose.sh
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop containers
+        if: always()
+        run: docker compose down
